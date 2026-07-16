@@ -22,8 +22,17 @@ export const adminApi = {
         return api.get(`/admin/users?page=${page}&limit=${limit}`);
     },
 
-    user(id: string) {
+    userDetail(id: string) {
         return api.get(`/admin/users/${id}`);
+    },
+
+    deleteUser(id: string) {
+        return api.delete(`/admin/users/${id}`, {
+            data: {
+                reason: "Admin deleted user",
+                notifyUser: false,
+            },
+        });
     },
 
     updateStatus(id: string, body: any) {
@@ -34,12 +43,8 @@ export const adminApi = {
         return api.put(`/admin/users/${id}/role`, body);
     },
 
-    updateStorageQuota(id: string, body: any) {
+    updateUserStorage(id: string, body: any) {
         return api.put(`/admin/users/${id}/storage-quota`, body);
-    },
-
-    deleteUser(id: string) {
-        return api.delete(`/admin/users/${id}`);
     },
 
     // ================= DOCUMENT =================
@@ -97,27 +102,44 @@ export const adminApi = {
 
     // ================= NOTIFICATION =================
 
-    notifications() {
-        return api.get("/admin/notifications/history");
+    notifications(page = 1, limit = 20) {
+        return api.get(`/admin/notifications?page=${page}&limit=${limit}`);
     },
 
-    sendNotification(body: any) {
+    sendNotification(body: {
+        title: string;
+        body: string;
+        type: string;
+        priority: string;
+        target: string;
+        recipientIds?: string[];
+        refEntity?: string;
+        refEntityId?: string;
+        actionUrl?: string;
+        sendEmail: boolean;
+    }) {
         return api.post("/admin/notifications", body);
     },
 
     // ================= LOGS =================
 
-    extractionLogs(page = 1, limit = 20) {
-        return api.get(`/admin/logs/extraction?page=${page}&limit=${limit}`);
+    getAuditLogs(params?: any) {
+        return api.get("/admin/logs/audit", {
+            params,
+        });
     },
 
-    systemLogs(page = 1, limit = 20) {
-        return api.get(`/admin/logs/system?page=${page}&limit=${limit}`);
+    getExtractionLogs(params?: any) {
+        return api.get("/admin/logs/extraction", {
+            params,
+        });
     },
 
-    auditLogs(page = 1, limit = 20) {
-        return api.get(`/admin/logs/audit?page=${page}&limit=${limit}`);
-    }
+    getSystemLogs(params?: any) {
+        return api.get("/admin/logs/system", {
+            params,
+        });
+    },
 
 }
 

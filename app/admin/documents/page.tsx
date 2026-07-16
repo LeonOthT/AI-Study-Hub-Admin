@@ -234,7 +234,7 @@ export default function DocumentsPage() {
             Manage documents and files
           </p>
         </div>
-        <button
+        {/* <button
           onClick={() => {
             toast("Create Document API chưa có");
           }}
@@ -242,7 +242,7 @@ export default function DocumentsPage() {
         >
           <Plus size={20} />
           Add Document
-        </button>
+        </button> */}
       </div>
 
       {/* Table */}

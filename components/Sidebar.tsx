@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   X,
+  ClipboardList,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -28,6 +29,11 @@ const navItems: NavItem[] = [
   { label: 'Documents', icon: <FileText size={20} />, href: '/admin/documents' },
   { label: 'Categories', icon: <FolderOpen size={20} />, href: '/admin/categories' },
   { label: 'Notifications', icon: <Bell size={20} />, href: '/admin/notifications' },
+  {
+  label: 'Logs',
+  href: "/admin/logs",
+  icon: <ClipboardList size={20} />,
+},
   { label: 'Settings', icon: <Settings size={20} />, href: '/admin/settings' },
 ];
 

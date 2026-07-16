@@ -5,8 +5,20 @@ import { Plus, X } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
 import { DataTable } from '@/components/DataTable';
-import { categoryAPI } from '@/lib/api';
-import type { Category } from '@/lib/mockData';
+import { adminApi } from '@/lib/adminApi';
+
+interface Category {
+  _id: string;
+  name: string;
+  slug: string;
+  description: string;
+  icon: string;
+  color: string;
+  type: string;
+  acceptedExtensions: string[];
+  sortOrder: number;
+  isActive: boolean;
+}
 
 const colors = [
   '#3b82f6',
@@ -23,48 +35,131 @@ export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [editingCat, setEditingCat] = useState<Category | null>(null);
-  const { register, handleSubmit, reset, setValue } = useForm<
-    Omit<Category, 'id'>
-  >();
+  const { register, handleSubmit, reset, setValue } =
+    useForm<any>();
 
   useEffect(() => {
     loadCategories();
   }, []);
 
-  const loadCategories = () => {
-    const data = categoryAPI.getAll();
-    setCategories(data);
+  const loadCategories = async () => {
+    try {
+
+      const res = await adminApi.categories();
+
+      setCategories(res.data.data);
+
+    } catch (err) {
+
+      console.log(err);
+
+      toast.error("Cannot load categories");
+
+    }
   };
 
-  const onSubmit = (data: Omit<Category, 'id'>) => {
-    if (editingCat) {
-      const updated = { ...editingCat, ...data };
-      setCategories(categories.map((c) => (c.id === editingCat.id ? updated : c)));
-      toast.success('Category updated successfully');
-    } else {
-      const newCat = categoryAPI.create(data);
-      setCategories([...categories, newCat]);
-      toast.success('Category created successfully');
+  const onSubmit = async (data: any) => {
+    try {
+
+      if (editingCat) {
+
+        await adminApi.updateCategory(editingCat._id, {
+
+          name: data.name,
+          slug: data.slug,
+          description: data.description,
+          icon: "",
+
+          color: data.color,
+
+          type: "system",
+
+          acceptedExtensions: [],
+
+          sortOrder: 0,
+
+          isActive: true
+
+        });
+
+        toast.success("Category updated");
+
+      } else {
+
+        await adminApi.createCategory({
+
+          name: data.name,
+
+          slug: data.slug,
+
+          description: data.description,
+
+          icon: "",
+
+          color: data.color,
+
+          type: "system",
+
+          acceptedExtensions: [],
+
+          sortOrder: 0
+
+        });
+
+        toast.success("Category created");
+
+      }
+
+      loadCategories();
+
+      closeModal();
+
+    } catch (err) {
+
+      console.log(err);
+
+      toast.error("Operation failed");
+
     }
-    closeModal();
   };
 
   const handleEdit = (cat: Category) => {
+
     setEditingCat(cat);
-    Object.keys(cat).forEach((key) => {
-      if (key !== 'id') {
-        setValue(key as keyof Omit<Category, 'id'>, cat[key as keyof Category]);
-      }
-    });
+
+    setValue("name", cat.name);
+
+    setValue("slug", cat.slug);
+
+    setValue("description", cat.description);
+
+    setValue("color", cat.color);
+
     setShowModal(true);
+
   };
 
-  const handleDelete = (cat: Category) => {
-    if (confirm(`Are you sure you want to delete "${cat.name}"?`)) {
-      categoryAPI.delete(cat.id);
-      setCategories(categories.filter((c) => c.id !== cat.id));
-      toast.success('Category deleted successfully');
+  const handleDelete = async (cat: Category) => {
+
+    if (!confirm("Delete category?"))
+      return;
+
+    try {
+
+      await adminApi.deleteCategory(cat._id);
+
+      toast.success("Deleted");
+
+      loadCategories();
+
+    } catch (err) {
+
+      console.log(err);
+
+      toast.error("Delete failed");
+
     }
+
   };
 
   const closeModal = () => {
@@ -74,35 +169,43 @@ export default function CategoriesPage() {
   };
 
   const columns = [
+
     {
-      header: 'Name',
-      accessor: 'name' as const,
-      sortable: true,
+      header: "Name",
+      accessor: "name" as const,
+      sortable: true
     },
+
     {
-      header: 'Description',
-      accessor: 'description' as const,
+      header: "Slug",
+      accessor: "slug" as const
     },
+
     {
-      header: 'Documents',
-      accessor: 'docCount' as const,
-      render: (count: number) => (
-        <span className="font-medium text-slate-900 dark:text-white">
-          {count}
-        </span>
-      ),
+      header: "Description",
+      accessor: "description" as const
     },
+
     {
-      header: 'Color',
-      accessor: 'color' as const,
+      header: "Type",
+      accessor: "type" as const
+    },
+
+    {
+      header: "Color",
+      accessor: "color" as const,
+
       render: (color: string) => (
+
         <div
-          className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-600"
-          style={{ backgroundColor: color }}
-          title={color}
+          className="w-8 h-8 rounded"
+          style={{ background: color }}
         />
-      ),
-    },
+
+      )
+
+    }
+
   ];
 
   return (
@@ -161,6 +264,7 @@ export default function CategoriesPage() {
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Name
                 </label>
+                
                 <input
                   type="text"
                   {...register('name', { required: 'Name is required' })}
@@ -168,7 +272,17 @@ export default function CategoriesPage() {
                   placeholder="Category name"
                 />
               </div>
+              <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Slug
+                  </label>
 
+                  <input
+                    type="text"
+                    {...register("slug")}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+                  />
+                </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Description

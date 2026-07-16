@@ -20,12 +20,15 @@ import {
 import { SummaryCard } from '@/components/SummaryCard';
 import { adminApi } from '@/lib/adminApi';
 
+
+
 export default function DashboardPage() {
   const [stats, setStats] = useState<any>(null);
   const [registrationTrend, setRegistrationTrend] = useState<any[]>([]);
   const [uploadTrend, setUploadTrend] = useState<any[]>([]);
   const [roleDistribution, setRoleDistribution] = useState<any[]>([]);
   const [statusDistribution, setStatusDistribution] = useState<any[]>([]);
+  
 
   useEffect(() => {
   loadDashboard();
@@ -70,21 +73,43 @@ const loadDashboard = async () => {
     categories: dashboard?.charts?.topCategories?.length ?? 0,
   });
 
-  if (dashboard) {
-    setRegistrationTrend(
-      dashboard.charts.userSignupsByDay.map((item: any) => ({
-        month: item.date,
-        users: item.count,
-      }))
-    );
+  // Dashboard chạy được
+if (dashboard) {
+  setRegistrationTrend(
+    dashboard.charts.userSignupsByDay.map((item: any) => ({
+      month: item.date,
+      users: item.count,
+    }))
+  );
 
-    setUploadTrend(
-      dashboard.charts.documentsUploadedByDay.map((item: any) => ({
+  setUploadTrend(
+    dashboard.charts.documentsUploadedByDay.map((item: any) => ({
+      month: item.date,
+      documents: item.count,
+    }))
+  );
+}
+
+// Dashboard lỗi -> dùng API fallback
+if (!dashboard) {
+  if (users) {
+    setRegistrationTrend(
+      users.trend.map((item: any) => ({
         month: item.date,
-        documents: item.count,
+        users: item.newUsers,
       }))
     );
   }
+
+  if (docs) {
+    setUploadTrend(
+      docs.trend.map((item: any) => ({
+        month: item.date,
+        documents: item.uploaded,
+      }))
+    );
+  }
+}
 
   if (users) {
     setRoleDistribution(

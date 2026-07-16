@@ -3,42 +3,101 @@
 import { useEffect, useState } from 'react';
 import { Trash2, CheckCircle } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
-import { notificationAPI } from '@/lib/api';
-import type { Notification } from '@/lib/mockData';
+import { adminApi } from '@/lib/adminApi';
+import { useForm } from "react-hook-form";
+
+const notificationTypes = [
+  "share_received",
+  "ai_ready",
+  "ai_failed",
+  "extract_ready",
+  "extract_failed",
+  "storage_warning",
+  "solution_updated",
+  "recycle_auto_delete",
+  "system",
+];
+
+const priorities = [
+  "low",
+  "normal",
+  "high",
+];
+
+interface Notification {
+  _id: string;
+  sourceEventId: string;
+  title: string;
+  body: string;
+  type: string;
+  priority: string;
+  recipientCount: number;
+  readCount: number;
+  sentAt: string;
+  senderId: string;
+}
+
+
+
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [showModal, setShowModal] = useState(false);
+  const {
+  register,
+  handleSubmit,
+  reset,
+  watch,
+} = useForm({
+  defaultValues: {
+    title: "",
+    body: "",
+    type: "system",
+    priority: "normal",
+  },
+});
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
   useEffect(() => {
     loadNotifications();
   }, []);
 
-  const loadNotifications = () => {
-    const data = notificationAPI.getAll();
-    setNotifications(data);
+  const loadNotifications = async () => {
+    try {
+      const res = await adminApi.notifications();
+      setNotifications(res.data.data);
+    } catch (err) {
+      console.error(err);
+      toast.error("Cannot load notifications");
+    }
   };
 
-  const handleMarkAsRead = (notification: Notification) => {
-    notificationAPI.markAsRead(notification.id);
-    setNotifications(
-      notifications.map((n) =>
-        n.id === notification.id ? { ...n, read: true } : n
-      )
-    );
-    toast.success('Marked as read');
+ const onSubmit = async (data: any) => {
+  console.log(data);
+
+  try {
+    await adminApi.sendNotification({
+      ...data,
+      target: "all",
+      sendEmail: false,
+    });
+      toast.success("Notification sent");
+
+      loadNotifications();
+
+      reset();
+
+      setShowModal(false);
+
+    } catch (err) {
+      console.error(err);
+      toast.error("Cannot send notification");
+    }
   };
 
-  const handleDelete = (notification: Notification) => {
-    notificationAPI.delete(notification.id);
-    setNotifications(notifications.filter((n) => n.id !== notification.id));
-    toast.success('Notification deleted');
-  };
 
-  const filteredNotifications =
-    filter === 'unread'
-      ? notifications.filter((n) => !n.read)
-      : notifications;
+
+  const filteredNotifications = notifications;
 
   const getNotificationColor = (type: string) => {
     const colors = {
@@ -67,36 +126,46 @@ export default function NotificationsPage() {
       <Toaster position="top-right" />
 
       {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-          Notifications
-        </h1>
-        <p className="text-slate-600 dark:text-slate-400 mt-1">
-          System notifications and alerts
-        </p>
+      <div className="flex items-center justify-between">
+
+        <div>
+          <h1 className="text-3xl font-bold">
+            Notifications
+          </h1>
+
+          <p className="text-slate-500 mt-1">
+            System notifications
+          </p>
+        </div>
+
+        <button
+          onClick={() => setShowModal(true)}
+          className="bg-blue-600 text-white px-4 py-2 rounded-lg"
+        >
+          Send Notification
+        </button>
+
       </div>
 
       {/* Filter Tabs */}
       <div className="flex gap-2 border-b border-slate-200 dark:border-slate-700">
         <button
           onClick={() => setFilter('all')}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            filter === 'all'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300'
-          }`}
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${filter === 'all'
+            ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+            : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300'
+            }`}
         >
           All ({notifications.length})
         </button>
         <button
           onClick={() => setFilter('unread')}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            filter === 'unread'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300'
-          }`}
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${filter === 'unread'
+            ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+            : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300'
+            }`}
         >
-          Unread ({notifications.filter((n) => !n.read).length})
+          Unread (0)
         </button>
       </div>
 
@@ -113,50 +182,141 @@ export default function NotificationsPage() {
             const colors = getNotificationColor(notification.type);
             return (
               <div
-                key={notification.id}
-                className={`${colors.bg} border ${colors.border} rounded-lg p-4 flex items-start justify-between hover:shadow-sm transition-shadow ${
-                  !notification.read ? 'ring-1 ring-blue-300 dark:ring-blue-600' : ''
-                }`}
+                key={notification._id || notification.sourceEventId}
+                className={`${colors.bg} border ${colors.border} rounded-lg p-4 flex items-start justify-between hover:shadow-sm transition-shadow ${!notification.read ? 'ring-1 ring-blue-300 dark:ring-blue-600' : ''
+                  }`}
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
                     <h3 className="font-semibold text-slate-900 dark:text-white">
                       {notification.title}
                     </h3>
-                    {!notification.read && (
-                      <span className="w-2 h-2 bg-blue-600 rounded-full" />
-                    )}
+
+
                   </div>
                   <p className="text-sm text-slate-700 dark:text-slate-300">
-                    {notification.message}
+                    {notification.body}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
-                    {new Date(notification.timestamp).toLocaleString()}
+                    {new Date(notification.sentAt).toLocaleString()}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 ml-4">
-                  {!notification.read && (
-                    <button
-                      onClick={() => handleMarkAsRead(notification)}
-                      className={`p-2 hover:bg-white/50 dark:hover:bg-slate-800/50 rounded-lg transition-colors ${colors.icon}`}
-                      title="Mark as read"
-                    >
-                      <CheckCircle size={18} />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => handleDelete(notification)}
-                    className="p-2 hover:bg-white/50 dark:hover:bg-slate-800/50 rounded-lg transition-colors text-red-600 dark:text-red-400"
-                    title="Delete"
-                  >
-                    <Trash2 size={18} />
-                  </button>
+                <div className="text-right text-xs text-slate-500 space-y-1">
+                  <p>Priority: {notification.priority}</p>
+                  <p>Recipients: {notification.recipientCount}</p>
+                  <p>Read: {notification.readCount}</p>
                 </div>
               </div>
             );
           })
         )}
       </div>
+      {
+        showModal && (
+
+          <div className="fixed inset-0 bg-black/50 flex justify-center items-center z-50">
+
+            <div className="bg-white rounded-lg w-[500px] p-6">
+
+              <h2 className="text-xl font-bold mb-4">
+                Send Notification
+              </h2>
+
+              <form
+                onSubmit={handleSubmit(onSubmit)}
+                className="space-y-4"
+              >
+
+                <input
+
+                  placeholder="Title"
+
+                  {...register("title")}
+
+                  className="w-full border rounded p-2"
+
+                />
+
+                <textarea
+
+                  placeholder="Body"
+
+                  {...register("body")}
+
+                  className="w-full border rounded p-2"
+
+                />
+
+                <select
+                  {...register("type")}
+                  className="w-full border rounded p-2"
+                >
+
+                  {notificationTypes.map(type => (
+                    <option
+                      key={type}
+                      value={type}
+                    >
+                      {type}
+                    </option>
+                  ))}
+
+                </select>
+
+                <select
+                  {...register("priority")}
+                  className="w-full border rounded p-2"
+                >
+
+                  {priorities.map(priority => (
+                    <option
+                      key={priority}
+                      value={priority}
+                    >
+                      {priority}
+                    </option>
+                  ))}
+
+                </select>
+
+                <div className="flex gap-2">
+
+                  <button
+
+                    type="submit"
+
+                    className="flex-1 bg-blue-600 text-white py-2 rounded"
+
+                  >
+
+                    Send
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    onClick={() => setShowModal(false)}
+
+                    className="flex-1 bg-gray-300 py-2 rounded"
+
+                  >
+
+                    Cancel
+
+                  </button>
+
+                </div>
+
+              </form>
+
+            </div>
+
+          </div>
+
+        )
+      }
     </div>
   );
 }
